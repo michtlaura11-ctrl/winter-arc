@@ -16,7 +16,7 @@
 body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 Barlow,system-ui,sans-serif}
 main{max-width:520px;margin:auto;padding:20px 16px 110px}
 h1,h2{font-family:'Barlow Condensed',Impact,sans-serif;margin:0;line-height:1}
-h1{font-family:Cinzel,'Times New Roman',serif;letter-spacing:.14em;text-indent:.14em;color:#24222a;text-shadow:0 1px 1px #ffffff30;font-size:34px;font-weight:800;text-align:center}
+h1{margin-top:36px;font-family:Cinzel,'Times New Roman',serif;letter-spacing:.14em;text-indent:.14em;color:#24222a;text-shadow:0 1px 1px #ffffff30;font-size:34px;font-weight:800;text-align:center}
 h2{color:#7c7885;font-size:28px;margin:28px 0 10px}
 .arc{display:block;width:100%;max-width:200px;margin:8px auto 0}
 .mut{color:var(--mut);font-size:14px}
@@ -51,7 +51,7 @@ main{position:relative}
 .jr{aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%}
 .jr.ok{background:var(--v);border-color:var(--v);font-weight:600}
 .jr.auj{outline:2px solid var(--vl)}
-#lunes{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:130px}
+#lunes{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-top:94px}
 #lunes .auj{color:var(--txt);font-weight:600}
 #lunes .auj svg{transform:scale(1.3);filter:drop-shadow(0 0 5px #fff)}
 #lunes .auj circle:first-child{stroke:#f1ecfa;stroke-width:1.2}
@@ -119,7 +119,21 @@ const CFG=[
  {t:'Passer 1 muscle-up',c:[rep('Muscle-ups réussis'),txt],s:1},
  {t:'Chaise : max jour 1, 1 min par jour, max en fin de mois',c:[sec('Temps tenu (min:s)')],s:1},
  {t:'Apprendre le handstand',c:[sec('Temps en équilibre (min:s)'),txt],s:1}];
-const DEFIS=CFG.map(c=>c.t),cfg=m=>CFG[+m.slice(5)-1],enSec=v=>String(v??'').split(':').reduce((a,x)=>a*60+num(x),0);
+const DEFIS=CFG.map(c=>c.t),NIV=[
+ [['Courir 30 km',30],['Courir 60 km',60],['Courir 100 km',100]],
+ [['30 s de gainage par jour'],['1 min de gainage par jour'],['2 min de gainage par jour']],
+ [['Max pompes jour 1, puis 5 par jour (genoux permis), puis max'],['Max pompes jour 1, puis 10 par jour, puis max'],['Max pompes jour 1, puis 30 par jour, puis max']],
+ [['Courir ou marcher 5 km et améliorer mon temps'],['Améliorer mon temps sur 5 km'],['Améliorer mon temps sur 5 km avec du fractionné']],
+ [['Tractions assistées ou négatives'],['Progresser aux tractions'],['Progresser aux tractions lestées']],
+ [['600 m de D+ en randonnée',600],['1200 m de D+ en randonnée',1200],['2000 m de D+ en randonnée',2000]],
+ [['80 km de vélo',80],['140 km de vélo',140],['200 km de vélo',200]],
+ [['3 km de nage et progresser sur 100 m',3],['6 km de nage et progresser sur 100 m',6],['10 km de nage et progresser sur 100 m',10]],
+ [['Préparer un 10 km'],['Préparer un semi-marathon'],['Préparer un marathon']],
+ [['Préparer ma première traction'],['Préparer le muscle-up (tractions explosives)'],['Passer 1 muscle-up']],
+ [['Chaise : max jour 1, 30 s par jour, puis max'],['Chaise : max jour 1, 1 min par jour, puis max'],['Chaise : max jour 1, 2 min par jour, puis max']],
+ [['Handstand contre un mur'],['Handstand : tenir 10 s sans mur'],['Handstand : tenir 30 s sans mur']]],
+ NOMS=['Débutant','Intermédiaire','Avancé'],
+ cfg=m=>{const i=+m.slice(5)-1,[t,v]=NIV[i][J['m'+m]?.niv??1],b=CFG[i];return{...b,t,g:b.g&&v?[b.g[0],v,b.g[2]]:b.g}},enSec=v=>String(v??'').split(':').reduce((a,x)=>a*60+num(x),0);
 function bilan(m){
  const c=cfg(m),l=Object.entries(J['m'+m]?.j||{}).sort().reverse(),nb=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
  const somme=k=>+l.reduce((a,[,x])=>a+num(x[k]),0).toFixed(2);
@@ -130,20 +144,21 @@ function bilan(m){
  const rec=perf.length&&c.s?`Début : ${perf[0]} · Dernier : ${perf[perf.length-1]} · Meilleur : ${perf.reduce((a,v)=>(enSec(v)-enSec(a))*c.s>0?v:a)}`:'';
  return{l,p:Math.min(1,p),txt:out,rec}
 }
-const titreDefi=m=>J['m'+m]?.defi||DEFIS[+m.slice(5)-1];
+const titreDefi=m=>J['m'+m]?.defi||cfg(m).t;
 const moisNom=m=>new Date(m+'-15T12:00').toLocaleDateString('fr-FR',{month:'long'});
 const barre=p=>`<div class="barre"><i style="width:${p*100}%"></i></div>`;
 function defi(){
  const m=day().slice(0,7);if(m<'2027-01')return'';const b=bilan(m);
- return`<button class="box ${b.p>=1?'done':''}" data-defi style="width:100%;text-align:left;margin-top:12px"><b>Défi de ${moisNom(m)}</b><br>${esc(titreDefi(m))}${barre(b.p)}<span class="mut">${b.txt} · ouvrir le journal ›</span></button>`
+ return`<button class="box ${b.p>=1?'done':''}" data-defi style="width:100%;text-align:left;margin-top:12px"><b>Défi de ${moisNom(m)}</b><br>${J['m'+m]?.niv===undefined?'Choisis ton niveau pour découvrir ton défi ›':`${esc(titreDefi(m))}${barre(b.p)}<span class="mut">${b.txt} · ${NOMS[J['m'+m].niv]} · ouvrir le journal ›</span>`}</button>`
 }
 function journal(d=day()){
  const m=day().slice(0,7),b=bilan(m),x=J['m'+m]?.j?.[d]||{},fin=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+ if(J['m'+m]?.niv===undefined){$('#jrn').innerHTML=`<div><button data-j="x" style="width:100%">Fermer</button><h2>Ton niveau en ${moisNom(m)}</h2><p>Sois honnête avec toi : choisis un objectif que tu peux atteindre sans te blesser.</p>${NOMS.map((n,i)=>`<button class="p" data-j="niv" data-n="${i}">${n}<br><small>${esc(NIV[+m.slice(5)-1][i][0])}</small></button>`).join('')}</div>`;return}
  const champ=([k,n,h])=>`<label class="row"><span style="flex:1">${n}</span><input id="j-${k}" style="width:50%" ${h==='decimal'?'inputmode="decimal"':`placeholder="${h}"`} value="${esc(x[k])}"></label>`;
  const ligne=v=>cfg(m).c.filter(([k])=>v[k]).map(([k,n])=>n+' : '+esc(v[k])).join('<br>');
  $('#jrn').innerHTML=`<div><button data-j="x" style="width:100%">Fermer</button><h2>Journal de ${moisNom(m)}</h2><div class="box"><b>${esc(titreDefi(m))}</b>${barre(b.p)}<b>${b.txt}</b><div class="mut">${esc(b.rec)}</div></div>
  <label class="row"><span style="flex:1">Jour</span><input type="date" id="j-date" value="${d}" min="${m}-01" max="${m}-${fin}"></label>${cfg(m).c.map(champ).join('')}
- <button class="p" data-j="ok">Valider</button><p class="mut c" id="j-msg" aria-live="polite"></p>${b.l.map(([k,v])=>`<div class="box item"><span><b>${esc(fr(k))}</b><br><span class="mut">${ligne(v)}</span></span><button class="x" data-j="del" data-d="${k}" aria-label="Effacer">✕</button></div>`).join('')}</div>`
+ <button class="p" data-j="ok">Valider</button><button class="x" data-j="chg" style="width:100%">Changer de niveau</button><p class="mut c" id="j-msg" aria-live="polite"></p>${b.l.map(([k,v])=>`<div class="box item"><span><b>${esc(fr(k))}</b><br><span class="mut">${ligne(v)}</span></span><button class="x" data-j="del" data-d="${k}" aria-label="Effacer">✕</button></div>`).join('')}</div>`
 }
 document.body.insertAdjacentHTML('beforeend','<div id="jrn" hidden></div>');
 $('#vue').addEventListener('click',e=>{if(e.target.closest('[data-defi]')){journal();$('#jrn').hidden=false}});
@@ -153,6 +168,8 @@ $('#jrn').addEventListener('click',e=>{
  const c=e.target.closest('[data-j]');if(!c)return;const a=c.dataset.j,m=day().slice(0,7),k='m'+m;
  if(a==='x'){$('#jrn').hidden=true;draw();return}
  const o=J[k]??={h:{}};o.j??={};
+ if(a==='niv'){o.niv=+c.dataset.n;save('j:'+k);journal();return}
+ if(a==='chg'){delete o.niv;save('j:'+k);journal();return}
  if(a==='del'){const d=c.dataset.d;if(jsur!==d){jsur=d;c.textContent='Sûr ?';return}delete o.j[d];jsur='';save('j:'+k);journal();return}
  const d=$('#j-date').value,v={};cfg(m).c.forEach(([f])=>v[f]=$('#j-'+f).value.trim());
  if(!d.startsWith(m)||!Object.values(v).some(Boolean)){$('#j-msg').textContent='Remplis au moins un champ, pour un jour de ce mois.';return}
@@ -395,9 +412,9 @@ async function voir(){
  if(window.claude){z.innerHTML='<p class="mut">Aperçu avec des données fictives. La connexion fonctionne uniquement dans ton appli GitHub.</p><div class="box">Mon code : <b>exemple123</b></div><div class="box"><b>Alex (exemple)</b>'+badge(800)+'<div class="mut">6/9 cochés · 3 séances cette semaine</div><details><summary>Push</summary><div class="mut">Développé couché<br>Dips</div></details></div><div class="box"><b>Sam (exemple)</b><div class="mut">Veut te suivre</div><button>Accepter</button></div>';return}
  if(!ses){z.innerHTML='<input id="pseudo" placeholder="Pseudo (pour l’inscription)" maxlength="30"><input id="mail" type="email" placeholder="E-mail" autocomplete="email"><input id="mdp" type="password" placeholder="Mot de passe (8 caractères min.)"><button class="p" data-s="in">Se connecter</button><button class="p" data-s="up">Créer mon compte</button><p class="mut">Tes séances, cases cochées et défis seront visibles des amis acceptés. Photos, poids et mesures restent sur ton téléphone.</p>';return}
  dire('Chargement…');const moi=ses.user.id;
- await envoyer();
  const [pr,li,pa]=await Promise.all([api('/rest/v1/profils?select=*'),api('/rest/v1/liens?select=*'),api('/rest/v1/partages?select=*')]);
  if(!pr.some(x=>x.id===moi)){const n=ses.user.user_metadata?.pseudo||'Athlète';await api('/rest/v1/profils','POST',{id:moi,pseudo:n});return voir()}
+ await envoyer();
  const nom=i=>esc(pr.find(x=>x.id===i)?.pseudo||'?'),mon=pr.find(x=>x.id===moi);
  z.innerHTML=`<div class="box">Mon code : <b style="user-select:all">${esc(mon.code)}</b>${badge(jeuPartage().xp)}</div><input id="code" placeholder="Code d’un ami"><button class="p" data-s="add">Envoyer une demande</button>
  <label class="box"><input type="checkbox" data-s="pause" ${ses.pause?'checked':''}> Me rendre invisible</label>`+li.map(l=>{
