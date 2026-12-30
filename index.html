@@ -66,6 +66,11 @@ main{position:relative}
 #jrn>div{max-width:520px;margin:auto}
 .barre{height:14px;border-radius:9px;background:var(--line);margin:10px 0;overflow:hidden}
 .barre i{display:block;height:100%;background:var(--v)}
+#hrank{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 40px}#hrank>div{max-width:520px;margin:auto}#hrank .grid svg{width:70px;height:70px}
+#pro,#hrank{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+#pro>div,#hrank>div{min-height:calc(100% + 1px)}
+html:has(#pro:not([hidden])),body:has(#pro:not([hidden])){overflow:hidden}
+#pro details{margin-top:10px}#pro summary{cursor:pointer;min-height:30px}#pro details .grid{margin-top:10px}
 </style>
 </head>
 <body>
@@ -374,7 +379,7 @@ async function api(chemin,method='GET',body,prefer,retour=true){
 }
 function resume(){
  const a=day(),d=new Date(a+'T12:00');d.setDate(d.getDate()-(d.getDay()+6)%7);const lundi=d.toISOString().slice(0,10),h=J[a]?.h||{},cles=Object.values(CATS).flatMap(Object.keys),m=a.slice(0,7);
- return{jour:a,coches:cles.filter(k=>h[k]).length,total:cles.length,semaine:new Set(S.filter(x=>x.date>=lundi&&x.exos.length).map(x=>x.date)).size,
+ return{...jeuPartage(),jour:a,coches:cles.filter(k=>h[k]).length,total:cles.length,semaine:new Set(S.filter(x=>x.date>=lundi&&x.exos.length).map(x=>x.date)).size,
   defi:m<'2027-01'?'':titreDefi(m)+' : '+bilan(m).txt,
   seances:S.slice(0,5).map(x=>({date:x.date,nom:x.nom||'Séance',exos:x.exos.slice(0,12).map(e=>e.nom+(e.series[0]?.kg?' '+e.series[0].kg+' kg':''))}))}
 }
@@ -387,19 +392,19 @@ document.querySelector('nav').addEventListener('click',e=>{if(e.target.closest('
 const dire=t=>$('#smg').textContent=t;
 async function voir(){
  const z=$('#social');
- if(window.claude){z.innerHTML='<p class="mut">Aperçu avec des données fictives. La connexion fonctionne uniquement dans ton appli GitHub.</p><div class="box">Mon code : <b>exemple123</b></div><div class="box"><b>Alex (exemple)</b><div class="mut">6/9 cochés · 3 séances cette semaine</div><details><summary>Push</summary><div class="mut">Développé couché<br>Dips</div></details></div><div class="box"><b>Sam (exemple)</b><div class="mut">Veut te suivre</div><button>Accepter</button></div>';return}
+ if(window.claude){z.innerHTML='<p class="mut">Aperçu avec des données fictives. La connexion fonctionne uniquement dans ton appli GitHub.</p><div class="box">Mon code : <b>exemple123</b></div><div class="box"><b>Alex (exemple)</b>'+badge(800)+'<div class="mut">6/9 cochés · 3 séances cette semaine</div><details><summary>Push</summary><div class="mut">Développé couché<br>Dips</div></details></div><div class="box"><b>Sam (exemple)</b><div class="mut">Veut te suivre</div><button>Accepter</button></div>';return}
  if(!ses){z.innerHTML='<input id="pseudo" placeholder="Pseudo (pour l’inscription)" maxlength="30"><input id="mail" type="email" placeholder="E-mail" autocomplete="email"><input id="mdp" type="password" placeholder="Mot de passe (8 caractères min.)"><button class="p" data-s="in">Se connecter</button><button class="p" data-s="up">Créer mon compte</button><p class="mut">Tes séances, cases cochées et défis seront visibles des amis acceptés. Photos, poids et mesures restent sur ton téléphone.</p>';return}
  dire('Chargement…');const moi=ses.user.id;
  await envoyer();
  const [pr,li,pa]=await Promise.all([api('/rest/v1/profils?select=*'),api('/rest/v1/liens?select=*'),api('/rest/v1/partages?select=*')]);
  if(!pr.some(x=>x.id===moi)){const n=ses.user.user_metadata?.pseudo||'Athlète';await api('/rest/v1/profils','POST',{id:moi,pseudo:n});return voir()}
  const nom=i=>esc(pr.find(x=>x.id===i)?.pseudo||'?'),mon=pr.find(x=>x.id===moi);
- z.innerHTML=`<div class="box">Mon code : <b style="user-select:all">${esc(mon.code)}</b></div><input id="code" placeholder="Code d’un ami"><button class="p" data-s="add">Envoyer une demande</button>
+ z.innerHTML=`<div class="box">Mon code : <b style="user-select:all">${esc(mon.code)}</b>${badge(jeuPartage().xp)}</div><input id="code" placeholder="Code d’un ami"><button class="p" data-s="add">Envoyer une demande</button>
  <label class="box"><input type="checkbox" data-s="pause" ${ses.pause?'checked':''}> Me rendre invisible</label>`+li.map(l=>{
   const autre=l.de===moi?l.vers:l.de,d=pa.find(x=>x.id===autre)?.data,oter=`<button class="x" data-s="del" data-de="${l.de}" data-vers="${l.vers}">Retirer</button>`;
   if(!l.ok)return`<div class="box"><b>${nom(autre)}</b><div class="mut">${l.de===moi?'En attente':'Veut te suivre'}</div>${l.vers===moi?`<button data-s="ok" data-de="${l.de}">Accepter</button>`:''}${oter}</div>`;
-  return`<div class="box"><b>${nom(autre)}</b>${d?`<div class="mut">Au ${esc(d.jour)} : ${esc(d.coches)}/${esc(d.total)} cochés · ${esc(d.semaine)} séance(s) cette semaine<br>${esc(d.defi)}</div>${(d.seances||[]).map(x=>`<details><summary>${esc(x.date)} · ${esc(x.nom)}</summary><div class="mut">${(x.exos||[]).map(esc).join('<br>')}</div></details>`).join('')}`:'<div class="mut">Rien de partagé.</div>'}${oter}</div>`}).join('');
- dire('')
+  return`<div class="box"><b>${nom(autre)}</b>${d?`${badge(d.xp)}<div class="mut">Au ${esc(d.jour)} : ${esc(d.coches)}/${esc(d.total)} cochés · ${esc(d.semaine)} séance(s) cette semaine<br>${esc(d.defi)}</div>${(d.seances||[]).map(x=>`<details><summary>${esc(x.date)} · ${esc(x.nom)}</summary><div class="mut">${(x.exos||[]).map(esc).join('<br>')}</div></details>`).join('')}`:'<div class="mut">Rien de partagé.</div>'}${oter}</div>`}).join('');
+ z.insertAdjacentHTML('beforeend',classements(pr,li,pa,moi));dire('')
 }
 const ouvrir=()=>voir().catch(e=>dire(e.message));
 $('#bamis').onclick=()=>{if(!ready)return;document.querySelectorAll('nav button').forEach(x=>x.id==='bamis'?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));$('#amis').hidden=false;dire('');ouvrir()};
@@ -419,6 +424,81 @@ $('#amis').addEventListener('click',async e=>{
   await voir()
  }catch(x){dire(x.message)}
 });
+})();
+</script>
+<script>
+const RANGS=[['Hoplite','#b07a4a','🛡️'],['Spartan','#b8503c','⚔️'],['Myrmidon','#7f8c99','🐜'],['Centurion','#c9ced6','🦅'],['Achilles','#d9a441','🏹'],['Hercules','#e0b84f','🦁'],['Ares','#d0453a','🔥'],['Athena','#7fb6d9','🦉'],['Olympian','#f5d76e','⚡']];
+const xpData=()=>J.xp?.g||{},xpTotal=()=>Object.values(xpData()).reduce((a,x)=>a+x.xp,0);
+const lundiDe=d=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()-(x.getDay()+6)%7);return x.toISOString().slice(0,10)};
+function jeu(){
+ if(!ready||cur)return;
+ const o=J.xp??={h:{},g:{}},g=o.g??={},auj=day();let neuf=0;
+ const gain=(k,xp,t,d=auj)=>{if(!g[k]){g[k]={xp,t,d};neuf+=xp}};
+ const faites=S.filter(x=>x.date<=auj&&x.exos.some(e=>e.fait)).sort((a,b)=>a.date.localeCompare(b.date)),best={};
+ faites.forEach(x=>{gain('s:'+x.id,50,'Séance de musculation',x.date);gain('first:muscu',20,'Nouvelle discipline : musculation',x.date);
+  x.exos.filter(e=>e.fait).forEach(e=>{const n=e.nom.trim().toLowerCase(),kg=Math.max(0,...e.series.map(v=>num(v.kg))),reps=Math.max(0,...e.series.map(v=>num(v.reps)));
+   if(n&&kg){if(best[n]&&kg>best[n]){gain('r:'+n+':'+kg,30,'Record : '+e.nom,x.date);gain('ok:record',50,'Première victoire',x.date)}best[n]=Math.max(kg,best[n]||0)}
+   if(n==='tractions'&&reps>=10)gain('ok:tractions',150,'Maître des tractions',x.date);
+   if(n==='muscle-up'&&reps>=1)gain('ok:muscleup',150,'L’homme volant',x.date);
+   if(n==='handstand'&&reps>=30)gain('ok:handstand',150,'L’équilibriste',x.date)})});
+ if(faites.length)gain('ok:s1',50,'Première bataille');if(faites.length>=10)gain('ok:s10',100,'Guerrier régulier');if(faites.length>=100)gain('ok:s100',150,'Centurion : 100 séances');
+ const cles=Object.values(CATS).flatMap(Object.keys);
+ Object.keys(J).filter(d=>d.length===10&&d<=auj).forEach(d=>{if(cles.filter(k=>J[d].h?.[k]).length>=5)gain('q:'+d,30,'Quête du jour',d)});
+ const sem={};faites.forEach(x=>(sem[lundiDe(x.date)]??=new Set()).add(x.date));
+ Object.entries(sem).forEach(([l,v])=>{if(v.size>=3)gain('w:'+l,100,'Défi hebdomadaire',l)});
+ Object.keys(J).filter(k=>/^m\d/.test(k)).forEach(k=>{const m=k.slice(1),b=bilan(m),mm=+m.slice(5),l=Object.values(J[k].j||{});
+  if(b.p>=1)gain('m:'+m,250,'Épreuve mensuelle');
+  if(mm===9&&l.some(v=>num(v.km)>=42.195))gain('ok:marathon',150,'Marathonien');
+  if(mm===10&&l.some(v=>num(v.perf)>=1))gain('ok:muscleup',150,'L’homme volant');
+  if(mm===12&&l.some(v=>enSec(v.perf)>=30))gain('ok:handstand',150,'L’équilibriste')});
+ if(neuf){save('j:xp');say('+'+neuf+' XP')}
+}
+function embleme(i,d,t=150){
+ const c=RANGS[i][1],laurier=d>0?[...Array(6)].map((_,k)=>`<ellipse cx="${14+k*k*.9}" cy="${38+k*11}" rx="4" ry="9" transform="rotate(${-20-k*13} ${14+k*k*.9} ${38+k*11})" fill="url(#m${i})"/>`).join(''):'';
+ return`<svg width="${t}" height="${t}" viewBox="0 0 120 120" role="img" aria-label="${RANGS[i][0]} ${'I'.repeat(d+1)}"><defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset=".7" stop-color="#2b2018"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>${laurier}${laurier?`<g transform="matrix(-1 0 0 1 120 0)">${laurier}</g>`:''}
+ <path d="M60 14L94 26V58C94 84 78 100 60 110C42 100 26 84 26 58V26Z" fill="url(#m${i})"/><path d="M60 23L86 32V58C86 78 74 92 60 100C46 92 34 78 34 58V32Z" fill="#100b14" stroke="${c}"/><text x="60" y="73" font-size="34" text-anchor="middle">${RANGS[i][2]}</text>
+ ${d>1?`<path d="M38 17L42 2L51 11L60 0L69 11L78 2L82 17L60 12Z" fill="url(#m${i})"/><circle cx="60" cy="31" r="4" fill="#fff" stroke="${c}" stroke-width="2"/>`:''}</svg>`
+}
+const rang=xp=>{const i=Math.min(8,Math.floor(xp/600)),d=xp>=5400?2:Math.floor(xp%600/200);return{i,d,nom:RANGS[i][0]+' '+'I'.repeat(d+1),p:xp>=5400?1:xp%200/200,reste:xp>=5400?0:200-xp%200}};
+const semaineXp=()=>Object.values(xpData()).filter(x=>x.d>=lundiDe(day())).reduce((a,x)=>a+x.xp,0);
+const epreuves=()=>Object.keys(xpData()).filter(k=>/^[wm]:/.test(k)).length;
+const badge=xp=>{const r=rang(Number(xp)||0);return`<div class="row">${embleme(r.i,r.d,56)}<b>${r.nom}</b></div>`};
+function jeuPartage(){jeu();return{xp:xpTotal(),xpSem:semaineXp(),lundi:lundiDe(day()),epreuves:epreuves()}}
+function classements(pr,li,pa,moi){
+ const ids=li.filter(l=>l.ok).map(l=>l.de===moi?l.vers:l.de);
+ const L=[{n:'Moi',...jeuPartage()},...ids.map(i=>({n:pr.find(x=>x.id===i)?.pseudo||'?',...pa.find(x=>x.id===i)?.data}))];
+ return[['Classement général',x=>x.xp,' XP'],['Cette semaine',x=>x.lundi===lundiDe(day())?x.xpSem:0,' XP'],['Épreuves réussies',x=>x.epreuves,'']].map(([t,f,u])=>`<h2>${t}</h2>`+L.map(x=>[x.n,Number(f(x))||0]).sort((a,b)=>b[1]-a[1]).map(([n,v],k)=>`<div class="box item"><span>${k+1}. ${esc(n)}</span><b>${v}${u}</b></div>`).join('')).join('')
+}
+const SUCCES=[['Force',[['record','Première victoire']]],['Endurance',[['marathon','Marathonien']]],['Maîtrise',[['tractions','Maître des tractions'],['muscleup','L’homme volant'],['handstand','L’équilibriste (30 s)']]],['Régularité',[['s1','Première bataille'],['s10','Guerrier régulier (10)'],['s100','Centurion (100)']]]];
+const SPORTS={course:['Course',40],nage:['Natation',40],velo:['Vélo',40],multi:['Multisport',50]};
+function heros(){
+ jeu();const xp=xpTotal(),r=rang(xp),g=xpData(),auj=day();
+ $('#heros').innerHTML=`<div class="c">${embleme(r.i,r.d)}<h2 style="margin:4px 0;color:var(--txt);font-family:Cinzel,serif">${r.nom}</h2><b>${xp} XP</b>${barre(r.p)}<div class="mut">${r.reste?r.reste+' XP avant la suite':'Sommet de l’Olympe atteint'}</div><div class="mut" style="margin-top:4px">Touche ton rang pour voir les succès ›</div></div>`;
+ $('#hsport').innerHTML=Object.entries(SPORTS).map(([k,[n,v]])=>`<button class="box" style="margin:0" data-sp="${k}" ${g['a:'+auj+':'+k]?'disabled':''}>${n}<br><span class="mut">${g['a:'+auj+':'+k]?'Fait ✓':'+'+v+' XP'}</span></button>`).join('');
+ $('#hsucces').innerHTML=SUCCES.map(([c,l])=>`<p><b>${c}</b><br>${l.map(([k,n])=>`<span class="${g['ok:'+k]?'':'mut'}">${g['ok:'+k]?'🏆':'🔒'} ${n}</span>`).join('<br>')}</p>`).join('');
+ $('#hrangs').innerHTML=RANGS.map((x,i)=>`<div class="c" data-r="${i}" role="button" tabindex="0" style="cursor:pointer">${embleme(i,i<r.i?2:i===r.i?r.d:0,70)}<div class="${i>r.i?'mut':''}">${x[0]}<br><small>${i*600} XP</small></div></div>`).join('');
+ $('#hhisto').innerHTML=Object.values(g).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,30).map(x=>`<div class="row"><span style="flex:1">${esc(x.t)}<br><span class="mut">${esc(fr(x.d))}</span></span><b>+${x.xp}</b></div>`).join('')||'<p class="mut">Aucun gain pour l’instant.</p>';
+}
+(()=>{
+ const p=$('#pro>div'),pli=(t,els)=>{const d=document.createElement('details');d.className='box';d.innerHTML=`<summary><b>${t}</b></summary>`;d.append(...els);p.append(d)};
+ const h=id=>{const e=document.createElement('div');e.id=id;return e};
+ $('#stats').before(h('heros'));
+ const q=document.createElement('p');q.className='mut';q.textContent='Jour : 5 cases cochées (+30). Semaine : 3 jours de séance (+100). Mois : défi réussi (+250). Une séance compte avec un exercice coché, après « Enregistrer et quitter ».';
+ const sp=h('hsport');sp.className='grid';const rg=h('hrangs');rg.className='grid';
+ pli('Ajouter une activité',[sp]);pli('Quêtes et défis',[q]);pli('Succès',[h('hsucces')]);pli('Rangs',[rg]);pli('Historique XP',[h('hhisto')]);
+ const hr=h('hrank'),page=document.createElement('div'),retour=document.createElement('button');hr.hidden=true;retour.textContent='‹ Retour au profil';retour.style.width='100%';retour.onclick=()=>{hr.hidden=true};page.append(retour);
+ const volets=[...p.querySelectorAll(':scope>details')].slice(-4);[2,1,0,3].forEach(n=>{const d=volets[n],som=d.querySelector('summary'),titre=document.createElement('h2');titre.textContent=som.textContent;som.remove();page.append(titre,...d.children);d.remove()});
+ hr.append(page);document.body.append(hr);
+ $('#heros').style.cursor='pointer';$('#heros').onclick=()=>{hr.hidden=false;hr.scrollTop=0};
+ const ph=[$('#ptitre'),$('#pretour'),$('#plabel'),$('#pmsg'),$('#photos')];pli('Photos de progression',ph);
+ if($('#sauve'))pli('Sauvegarde',[$('#sauve')]);
+ const HIST=['Le soldat citoyen des cités grecques. Armé d’une lance et d’un bouclier rond, il combattait en phalange, serré contre ses compagnons.','Le guerrier de Sparte. Il suivait dès l’enfance, vers 7 ans, une éducation très dure axée sur la discipline et l’endurance.','Les guerriers d’Achille à la guerre de Troie. Selon la légende, leur peuple est né de fourmis transformées en hommes par Zeus.','Un officier de l’armée romaine (et non grecque), qui commandait environ 80 soldats. Il devait montrer l’exemple.','Le plus grand guerrier grec de la guerre de Troie, fils de la nymphe marine Thétis. La légende dit que seul son talon était vulnérable.','Le nom romain d’Héraclès, fils de Zeus et d’une mortelle. Il est célèbre pour sa force et ses douze travaux.','Le dieu de la guerre et de la violence des combats, fils de Zeus et d’Héra.','La déesse de la sagesse et de la stratégie, née de la tête de Zeus. Protectrice d’Athènes, elle a pour symbole la chouette.','Les grandes divinités qui régnaient depuis le mont Olympe, comme Zeus, Héra, Apollon ou Artémis. On en compte traditionnellement douze.'];
+ rg.onclick=e=>{const c=e.target.closest('[data-r]');if(!c)return;const i=+c.dataset.r,g=document.createElement('div');g.setAttribute('role','dialog');g.style.cssText='position:fixed;inset:0;z-index:20;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px';
+  g.innerHTML=`<div class="box c" style="max-width:360px;margin:0">${embleme(i,2,130)}<h2 style="margin:6px 0;color:var(--txt);font-family:Cinzel,serif">${RANGS[i][0]}</h2><p style="font-size:17px">${HIST[i]}</p><button class="p">Fermer</button></div>`;g.onclick=ev=>{if(ev.target===g||ev.target.closest('button'))g.remove()};document.body.append(g)};
+ sp.onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;const k=b.dataset.sp,[n,v]=SPORTS[k],g=(J.xp??={h:{},g:{}}).g;
+  g['a:'+day()+':'+k]={xp:v,t:n,d:day()};g['first:'+k]??={xp:20,t:'Nouvelle discipline : '+n,d:day()};save('j:xp');heros()};
+ $('#opro').addEventListener('click',heros);
+ document.addEventListener('click',()=>jeu());
 })();
 </script>
 </body>
